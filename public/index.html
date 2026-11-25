@@ -155,6 +155,11 @@ select{background:var(--surface);border:1px solid var(--line);border-radius:var(
 #res-list li.today .sbox,#res-list li.tmrw .sbox,#res-list li.late .sbox{background:rgba(255,255,255,.6);color:#1c1000}
 #res-list li.late .btn.sold{background:#ffffff;color:#a8261d;border-color:#ffffff}
 #res-list li.today .btn:not(.sold),#res-list li.tmrw .btn:not(.sold),#res-list li.late .btn:not(.sold){background:#ffffff;color:#131a25;border-color:#ffffff}
+#res-inc-list{background:none;border:0;display:flex;flex-direction:column;gap:12px}
+#res-inc-list li{background:var(--surface);border:1px solid var(--line);border-left:5px solid #7d8796;border-radius:10px;padding:14px 14px 14px 12px}
+#res-inc-list li.clash{border-color:#c62820;border-left-color:#c62820}
+#res-inc-list .clashnote{display:block;color:#c62820;font-weight:700}
+.chip.inc{background:#e3e7ee;color:#2b3442}
 .ordno{display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;font-size:17px}
 .ordno b{font-family:var(--display);font-size:32px;font-weight:700;line-height:1;letter-spacing:.01em;font-variant-numeric:tabular-nums}
 .dsum{display:flex;gap:8px;flex-wrap:wrap}
@@ -316,6 +321,10 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
       <div class="bay">
         <div class="bay-head"><h2><span class="chip res">Reserved</span> <span id="res-count"></span></h2><span>Soonest send date first</span></div>
         <ul class="rows orows res" id="res-list"></ul>
+      </div>
+      <div class="bay" id="res-inc-bay" hidden>
+        <div class="bay-head"><h2><span class="chip inc">Reserved from containers</span> <span id="res-inc-count"></span></h2><span>Not arrived yet</span></div>
+        <ul class="rows orows res" id="res-inc-list"></ul>
       </div>
     </div>
   </section>
@@ -888,6 +897,7 @@ function outRow(r, ps, hideInc) {
   l2.append(document.createTextNode(r.status === "sold" ? "Sold date: " : "Reserved date: "), el("b", null, whenTxt(r.t)), document.createTextNode(who ? " · "+who : ""));
   w.append(l1); if (r.order) w.append(l1b); if (r.note) w.append(l1c); if (r.send) w.append(l1d);
   if (r.inc && !hideInc) { const c = incoming.find(x => x.id === r.inc.ship), li2 = el("small"); li2.append(el("b", null, c ? "Coming in on "+c.tag+(c.arrive ? ", arriving "+sendTxt(c.arrive) : "") : "From "+r.inc.tag)); w.append(li2); }
+  if (r.inc && !hideInc) { const why = incClash(r); if (why) { li.classList.add("clash"); w.append(el("small", "clashnote", why)); } }
   w.append(l2); li.append(w);
   if (canWrite) {
     const ob = el("span", "ob");
@@ -995,6 +1005,14 @@ async function doDsp() {
   } catch (e) { const m = $("dsp-msg"); m.textContent = errText(e); m.hidden = false; $("dsp-no").disabled = false; $("dsp-yes").disabled = false; }
   finally { busy = false; refresh(); }
 }
+// A container reservation whose send date comes before the container is due (or the date has passed).
+function incClash(r) {
+  if (!r.send) return "";
+  const c = incoming.find(x => x.id === r.inc.ship);
+  if (r.send < dayKey()) return "Send date has passed and the container has not arrived";
+  if (!c || !c.arrive) return "Container has no arrival date yet. Check the send date";
+  return r.send < c.arrive ? "Send date is before the container arrives" : "";
+}
 async function renderOut() {
   resBySku.clear(); let rt = 0, dt = 0, dm = 0;
   for (const r of reserved) if (!r.inc) {
@@ -1016,6 +1034,11 @@ async function renderOut() {
   const stockRes = reserved.filter(r => !r.inc);
   if (!stockRes.length) rl.append(el("li", "empty", "Nothing reserved. Scan a rack, add the order number and send date, and tap Reserve."));
   for (const r of stockRes) rl.append(outRow(r, ps));
+  // Racks reserved from containers that have not arrived: own section, no dispatch button, not in the counts above.
+  const incRes = reserved.filter(r => r.inc), il = $("res-inc-list"); il.textContent = "";
+  $("res-inc-bay").hidden = !incRes.length;
+  $("res-inc-count").textContent = incRes.length ? incRes.reduce((a, r) => a + r.n, 0) : "";
+  for (const r of incRes) il.append(outRow(r, ps));
 }
 
 /* ---------- History ---------- */
