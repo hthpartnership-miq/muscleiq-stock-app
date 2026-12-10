@@ -238,6 +238,7 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
 .decide .rows li .w{flex:1 1 200px}
 .decide .rows li .ob{display:flex;gap:6px;flex-wrap:wrap}
 .confirm{background:var(--low-bg);border:1px solid var(--out);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px;font-weight:600}
+.syn{font-family:var(--body);font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--go);color:var(--go-ink);vertical-align:2px;margin-left:6px;white-space:nowrap}
 .pre{font-family:var(--body);font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--res);color:var(--res-ink);vertical-align:2px;margin-left:6px;white-space:nowrap}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg button{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);min-height:48px;font-weight:600;padding:6px}
@@ -628,6 +629,7 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
     </div>
     <div class="qty"><span class="num" id="it-now">0</span><span id="it-unit">in stock</span></div>
     <p class="note" id="it-units"></p>
+    <p class="note" id="it-sync" hidden></p>
     <div class="fields"><label class="wide">Section<select class="field" id="it-col"></select></label></div>
     <div class="fields"><label class="wide">How many<input class="field" id="it-n" type="number" inputmode="numeric" min="1" step="1" value="1"></label></div>
     <div class="acts">
@@ -1874,6 +1876,11 @@ function decisionText(i) {
     ? i.code + " is now " + i.stock + ", already oversold."
     : i.code + " reached its alert level: " + i.stock + " left, alert at " + i.threshold + ".";
 }
+function syncText(i) {
+  return i.synced >= i.mapped
+    ? "Shopify stock follows this count on all " + i.synced + (i.synced === 1 ? " variant" : " variants") + ". Changing it here changes Shopify."
+    : "Shopify stock follows this count on " + i.synced + " of " + i.mapped + " variants. The others are set by hand in Shopify. Changing it here changes Shopify.";
+}
 function unitsHint(i) {
   const p = i.perSale;
   if (!p || p.min == null) return "Not in the Shopify mapping, so orders never change this count.";
@@ -1895,6 +1902,7 @@ function rowFor(i) {
   li.append(el("span", "on qbox" + (i.stock === 0 ? " none" : "") + (i.stock < 0 ? (pre ? " owed" : " neg") : ""), pre && i.stock < 0 ? String(-i.stock) : String(i.stock)));
   const w = el("span", "w"), nb = el("b", "spec", i.name || i.code);
   if (pre) nb.append(el("span", "pre", "Pre-order"));
+  if (i.synced) { const sb = el("span", "syn", "Shopify sync"); sb.title = syncText(i); nb.append(sb); }
   w.append(nb);
   if (pre && i.stock < 0) { const sm = el("small"); sm.append(el("b", null, "Owed to customers")); w.append(sm); }
   if (i.decision) { const sm = el("small"); sm.append(el("b", "late", "Needs a decision")); w.append(sm); }
@@ -2024,6 +2032,7 @@ function renderItemSheet() {
   $("it-now").textContent = pre && i.stock < 0 ? String(-i.stock) : String(i.stock);
   $("it-unit").textContent = pre && i.stock < 0 ? "owed to customers" : "in stock";
   $("it-units").textContent = unitsHint(i);
+  $("it-sync").hidden = !i.synced; if (i.synced) $("it-sync").textContent = syncText(i);
   $("it-dec").hidden = !i.decision; if (i.decision) $("it-dec-text").textContent = decisionText(i);
   $("it-pre").checked = pre;
   const sel = $("it-col"); sel.textContent = "";
@@ -2245,7 +2254,7 @@ $("lab-save").addEventListener("click", async () => {
   }, fail);
   db.collection("items").onSnapshot(snap => {
     const allItems = snap.docs.map(d => { const b = d.data() || {}; return { code: d.id, name: typeof b.name === "string" ? b.name : "", stock: Number(b.stock) || 0, threshold: Number(b.threshold) || 0, updated: b.updated || null, type: b.type === "pre-order" ? "pre-order" : "stocked",
-      alert: b.alert !== false, hidden: b.hidden === true, mapped: Number(b.mapped) || 0, collection: b.collection == null ? null : Number(b.collection), decision: b.decision === "low" || b.decision === "zero" ? b.decision : null,
+      alert: b.alert !== false, hidden: b.hidden === true, mapped: Number(b.mapped) || 0, synced: Number(b.synced) || 0, collection: b.collection == null ? null : Number(b.collection), decision: b.decision === "low" || b.decision === "zero" ? b.decision : null,
       perSale: b.per_sale && typeof b.per_sale === "object" ? { min: b.per_sale.min == null ? null : Number(b.per_sale.min), max: b.per_sale.max == null ? null : Number(b.per_sale.max) } : null,
       incoming: Array.isArray(b.incoming) ? b.incoming.map(e => ({ id: e.id, qty: Number(e.qty) || 0, arrive: typeof e.arrive === "string" ? e.arrive : "", note: typeof e.note === "string" ? e.note : "" })) : [] }; })
       .sort((a, b) => (a.name || a.code).localeCompare(b.name || b.code, undefined, { numeric: true }));
