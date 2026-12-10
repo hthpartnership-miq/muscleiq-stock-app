@@ -4,6 +4,8 @@
 -- with shopify_sync = true are pushed; false leaves that variant manual in Shopify.
 
 alter table public.variant_mapping add column if not exists shopify_sync boolean not null default true;
+-- set = Shopify available is set to the stock app figure; cap = hand-set Shopify figure is only lowered to it, never raised.
+alter table public.variant_mapping add column if not exists sync_mode text not null default 'set' check (sync_mode in ('set','cap'));
 
 CREATE OR REPLACE FUNCTION public.app_read(p_known bigint DEFAULT NULL::bigint)
  RETURNS jsonb
@@ -27,6 +29,9 @@ BEGIN
            'mapped', (SELECT count(DISTINCT m.shopify_variant_id) FROM variant_mapping m WHERE trim(m.item_code) = s.item_code),
            'synced', CASE WHEN s.item_code = ANY (sync_list)
                           THEN (SELECT count(DISTINCT m.shopify_variant_id) FROM variant_mapping m WHERE trim(m.item_code) = s.item_code AND m.shopify_sync)
+                          ELSE 0 END,
+           'capped', CASE WHEN s.item_code = ANY (sync_list)
+                          THEN (SELECT count(DISTINCT m.shopify_variant_id) FROM variant_mapping m WHERE trim(m.item_code) = s.item_code AND m.shopify_sync AND m.sync_mode = 'cap')
                           ELSE 0 END,
            'per_sale', (SELECT jsonb_build_object('min', min(q), 'max', max(q), 'most', mode() WITHIN GROUP (ORDER BY q))
                           FROM (SELECT DISTINCT shopify_variant_id, qty_deduct_per_sale AS q FROM variant_mapping m
