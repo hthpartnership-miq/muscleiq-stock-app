@@ -699,7 +699,8 @@ const FAMILIES = [
     { code:"00-90",  ratio:"0:0", kg:90,  style:"New style", detail:"Covers 1:1 and 2:1. Packed with 90kg, can be taken to 120kg." }
   ]},
   { id:"sp", name:"Spartan Pro", heights:[196,206,216,226,236], variants:[
-    { code:"120", kg:120 }, { code:"150", kg:150 }, { code:"200", kg:200 }
+    { code:"120", kg:120 }, { code:"150", kg:150 }, { code:"200", kg:200 },
+    { code:"00-120", ratio:"0:0", kg:120, style:"New style", detail:"Covers 1:1 and 2:1. Packed with 120kg." }
   ]}
 ];
 const TYPES = [ { id:"pr", name:"Power Rack" }, { id:"sm", name:"With Smith Machine" } ];
@@ -778,6 +779,10 @@ function buildBays() {
       const gr = el("tr", "grp"); gr.append(el("th"));
       const o = el("th", null, "Old style, stack in box"); o.colSpan = 4;
       const n = el("th", "new", "New style"); gr.append(o, n, el("th", null, "Your own")); th.append(gr);
+    } else if (g.fam.id === "sp") {
+      const gr = el("tr", "grp"); gr.append(el("th"));
+      const o = el("th", null, "Weight stack"); o.colSpan = 3;
+      gr.append(o, el("th", "new", "New style")); th.append(gr);
     }
     const hr = el("tr"); hr.append(el("th", null, "Height"));
     for (const v of g.fam.variants) {
@@ -1469,7 +1474,10 @@ function fillHeights() {
   hs.textContent = "";
   for (const h of g.fam.heights) { const o = el("option", null, h+"cm"); o.value = h; hs.append(o); }
   if ([...hs.options].some(o => o.value === keep)) hs.value = keep;
-  $("ic-ratio-wrap").hidden = g.fam.id !== "mf";
+  const rs = $("ic-ratio"), rk = rs.value;
+  rs.textContent = "";
+  for (const [v, t] of (g.fam.id === "mf" ? [["1:1","1:1"],["2:1","2:1"],["0:0","0:0"]] : [["","Standard"],["0:0","0:0 (new style)"]])) { const o = el("option", null, t); o.value = v; rs.append(o); }
+  if ([...rs.options].some(o => o.value === rk)) rs.value = rk;
   $("ic-kg").placeholder = g.fam.id === "mf" ? "90" : "120, 150 or 200";
 }
 function icSay(t, bad) { const m = $("ic-msg"); m.textContent = t; m.hidden = !t; m.className = bad ? "msg" : "done"; }
@@ -1499,11 +1507,12 @@ async function addLine() {
   if (busy || !db || !iconId) return;
   const g = GROUPS.find(x => x.id === $("ic-g").value); if (!g) return;
   const h = Number($("ic-h").value), kg = Number($("ic-kg").value.trim()), n = Number($("ic-n").value.trim());
-  const ratio = g.fam.id === "mf" ? $("ic-ratio").value : "";
+  const ratio = $("ic-ratio").value;
   if (!g.fam.heights.includes(h)) return icSay("Pick a height.", true);
   if (!Number.isInteger(kg) || kg < 1 || kg > 999) return icSay("Enter the weight in kg as a whole number, for example 90.", true);
   if (g.fam.id !== "mf" && ![120, 150, 200].includes(kg)) return icSay("Spartan Pro comes in 120, 150 or 200kg.", true);
   if (g.fam.id === "mf" && !RATIO_CODE[ratio]) return icSay("Pick a ratio.", true);
+  if (g.fam.id !== "mf" && ratio === "0:0" && kg !== 120) return icSay("The 0:0 Spartan Pro is packed with 120kg.", true);
   if (!Number.isInteger(n) || n < 1) return icSay("Enter how many, 1 or more.", true);
   busy = true; icSay("", false); renderIcon();
   try {
@@ -1568,7 +1577,7 @@ async function incArrive(cid) {
       const l = lines[lid]; if (!l) continue;
       const g = GROUPS.find(x => x.id === l.g); if (!g) continue;
       const h = Number(l.h), kg = Number(l.kg), ratio = l.ratio || "";
-      let sid = g.id+"-"+h+"-"+(g.fam.id === "mf" ? RATIO_CODE[ratio]+"-"+kg : String(kg));
+      let sid = g.id+"-"+h+"-"+(g.fam.id === "mf" || ratio ? RATIO_CODE[ratio]+"-"+kg : String(kg));
       if (!SKUS.has(sid)) {
         if (!g.fam.special) continue;
         const label = mkLabel(kg, ratio), key = g.id+"|"+h+"|"+label;
