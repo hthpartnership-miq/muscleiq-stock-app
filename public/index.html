@@ -167,11 +167,11 @@ select{background:var(--surface);border:1px solid var(--line);border-radius:var(
 .dsum b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border-radius:99px;background:#131a25;color:#ffffff;font-size:16px}
 .dsum .today{background:#f0891c;color:#1c1000} .dsum .tmrw{background:#f2c200;color:#231a00}
 .dsum .zero{opacity:.55}
-/* Supplier passcode: Spare parts only. The server sends nothing else; this just tidies the layout. */
-:root[data-role="supplier"] .tabs button:not([data-tab="parts"]),
+/* Supplier passcode: Spare parts and Container orders only. The server sends nothing else; this just tidies the layout. */
+:root[data-role="supplier"] .tabs button:not([data-tab="parts"]):not([data-tab="orders"]),
 :root[data-role="supplier"] header .total,
 :root[data-role="supplier"] #status,
-:root[data-role="supplier"] section[id^="view-"]:not(#view-parts){display:none!important}
+:root[data-role="supplier"] section[id^="view-"]:not(#view-parts):not(#view-orders){display:none!important}
 .field{border:1px solid var(--line);background:var(--bg);border-radius:var(--r);min-height:48px;padding:8px 12px;width:100%;min-width:0;font-weight:400;color:var(--ink);font-size:16px}
 .fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .fields label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:var(--muted);min-width:0}
@@ -272,6 +272,7 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
     <button role="tab" id="tab-out" data-tab="out" aria-selected="false">Reserved</button>
     <button role="tab" id="tab-items" data-tab="items" aria-selected="false">Shopify stock</button>
     <button role="tab" id="tab-inc" data-tab="inc" aria-selected="false">Racks coming in</button>
+    <button role="tab" id="tab-orders" data-tab="orders" aria-selected="false">Container orders</button>
     <button role="tab" id="tab-parts" data-tab="parts" aria-selected="false">Spare parts</button>
     <button role="tab" id="tab-labels" data-tab="labels" aria-selected="false">QR labels</button>
     <button role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
@@ -355,6 +356,10 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
       </div>
       <div id="x-list" style="display:flex;flex-direction:column;gap:24px"></div>
     </div>
+  </section>
+
+  <section id="view-orders" hidden>
+    <iframe id="orders-frame" title="Container orders" style="display:block;width:100%;min-height:70vh;border:0;background:transparent" loading="lazy"></iframe>
   </section>
 
   <section id="view-parts" hidden>
@@ -1859,21 +1864,36 @@ async function delPart() {
 const isSupplier = () => document.documentElement.dataset.role === "supplier";
 function applyRole() {
   const sup = isSupplier();
-  document.querySelector("header.top h1").textContent = sup ? "Spare parts" : "Stock";
+  document.querySelector("header.top h1").textContent = sup ? "Supplier" : "Stock";
   if (sup) {
-    showTab("parts");
+    let cur = null; try { cur = localStorage.getItem("rs-tab"); } catch (_) {}
+    showTab(cur === "parts" ? "parts" : "orders");
     document.querySelectorAll("dialog[open]").forEach(d => { if (d.id !== "pdl") d.close(); });
   }
 }
 window.addEventListener("miq-role", applyRole);
 function showTab(name) {
   if (name === "x") name = "items";
-  if (isSupplier()) name = "parts";
-  for (const t of ["stock","items","out","inc","x","parts","labels","history"]) {
+  if (isSupplier() && name !== "parts") name = "orders";
+  for (const t of ["stock","items","out","inc","x","orders","parts","labels","history"]) {
     $("view-"+t).hidden = t !== name; const tb = $("tab-"+t); if (tb) tb.setAttribute("aria-selected", String(t === name));
   }
   if (name === "labels") renderLabels();
+  if (name === "orders") loadOrders();
   try { localStorage.setItem("rs-tab", name); } catch (_) {}
+}
+/* ---------- Container orders (public/orders.html, shown in a frame so its own layout and styles stay as they were) ---------- */
+function loadOrders() {
+  const f = $("orders-frame");
+  if (f.dataset.on) return;
+  f.dataset.on = "1";
+  f.addEventListener("load", () => {
+    let d; try { d = f.contentDocument; } catch (_) { return; }
+    if (!d) return;
+    const fit = () => { f.style.height = Math.max(d.documentElement.scrollHeight, 400) + "px"; };
+    new ResizeObserver(fit).observe(d.body); fit();
+  });
+  f.src = "/orders.html";
 }
 /* ---------- Shopify stock (items n8n deducts from) ---------- */
 let items = [], itemsReady = false;
@@ -2218,7 +2238,7 @@ $("pdl").addEventListener("click", e => { if (e.target === $("pdl")) $("pdl").cl
 $("pdl").addEventListener("close", () => { pEdit = null; pArm = false; });
 window.addEventListener("hashchange", fromHash);
 let savedTab = null; try { savedTab = localStorage.getItem("rs-tab"); } catch (_) {}
-if (savedTab === "labels" || savedTab === "history" || savedTab === "out" || savedTab === "inc" || savedTab === "x" || savedTab === "parts" || savedTab === "items") showTab(savedTab);
+if (savedTab === "labels" || savedTab === "history" || savedTab === "out" || savedTab === "inc" || savedTab === "x" || savedTab === "parts" || savedTab === "items" || savedTab === "orders") showTab(savedTab);
 renderStock(); renderItems(); renderOut(); renderInc(); renderX(); renderParts(); renderHistory(); fromHash(); applyRole();
 
 $("csv").addEventListener("click", async () => {

@@ -95,7 +95,7 @@ App changes are not copied to the Google Sheet; update the sheet by hand if you 
 
 ## Supplier passcode
 
-Add `SUPPLIER_PASSCODE` in Vercel (Settings > Environment Variables), different from `APP_PASSCODE`, then redeploy. Someone who opens the site with it sees only **Spare parts** and can add, edit and delete parts there. The server sends that passcode no other data and refuses any other change, so hiding the tabs is not the only protection. Every Spare parts change (staff or supplier) adds a History line marked "Staff" or "Supplier". To cut suppliers off, change or delete the variable and redeploy. Leave it unset and nothing changes.
+Add `SUPPLIER_PASSCODE` in Vercel (Settings > Environment Variables), different from `APP_PASSCODE`, then redeploy. Someone who opens the site with it sees only **Container orders** and **Spare parts**. They can add, edit and delete parts, and add and edit container orders, but not delete orders. The server sends that passcode no other data and refuses any other change, so hiding the tabs is not the only protection. Every Spare parts change (staff or supplier) adds a History line marked "Staff" or "Supplier". To cut suppliers off, change or delete the variable and redeploy. Leave it unset and nothing changes.
 
 ## Not built yet
 
@@ -105,3 +105,13 @@ Add `SUPPLIER_PASSCODE` in Vercel (Settings > Environment Variables), different 
 ## Orders from Shopify (since 26 Oct 2026)
 
 Shopify sends order webhooks straight to the Supabase Edge Function `shopify-order-paid` (code in `supabase/functions/shopify-order-paid`); n8n is no longer in the order path. Webhooks: **Order payment** (orders/paid) and **Order creation** (orders/create — only acted on when the order is already paid, e.g. TikTok Shop). Both point at the same function link, which includes the key stored in `app_settings.shopify_webhook_token`. Each order is recorded once in `processed_orders`, so getting both webhooks for one order never deducts twice. The deduction itself is the database function `process_shopify_order`.
+
+## Container orders
+
+The order tracker that used to be a Claude artifact, now a tab in the app (`public/orders.html`, shown in a frame on the **Container orders** tab; it also opens on its own at `/orders`).
+
+- Four sections: Multi functional, Spartan Pro, Spares, Attachments. Each order is one document in `app_docs` under the collection `orders` (migration `011_container_orders.sql`), so it is in the nightly backup.
+- Steps in order: Ordered → Alina → In container. Alina can only confirm once height, PR/SM, weight stack, ratio (Multi functional) and name are filled in; the container number can only go in after that.
+- Staff and the supplier passcode can both add and edit orders. Only staff can delete one (the server refuses a supplier delete). Each change in an order's history says "Staff" or "Supplier".
+- Spartan Pro quick heights: 196, 206, 216, 226, 236 cm.
+- Orders do not change stock yet. "Racks coming in" is still kept by hand.
