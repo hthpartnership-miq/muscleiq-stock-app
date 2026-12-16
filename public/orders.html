@@ -78,6 +78,7 @@ h1{font-size:clamp(32px,7vw,40px);line-height:1.05;margin:0;font-weight:700;lett
 .more[aria-expanded=true]{background:var(--fill);color:var(--ink)}
 .f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px}
 @media(max-width:620px){.f{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.f>.ws{grid-column:1/-1}.ws2 input[data-f=style]{flex:1 1 60px}}
 .f label{display:block;font-size:12px;color:var(--mut);padding-top:10px}
 .f input{display:block;width:100%;min-height:36px;font-size:16px;border:0;border-bottom:1px solid var(--line);background:none;padding:0;border-radius:0}
 .f input:focus{outline:0;border-bottom-color:var(--blue)}
@@ -109,12 +110,8 @@ h1{font-size:clamp(32px,7vw,40px);line-height:1.05;margin:0;font-weight:700;lett
 .ws2 i{flex:none;font-style:normal;font-size:12px;color:var(--mut);margin:0 6px 0 8px;padding-left:8px;border-left:1px solid var(--line);line-height:20px}
 .rtg{margin-left:0}
 .rsolid{display:none;flex:none;min-height:30px;line-height:30px;padding:0 12px;border-radius:8px;background:var(--ink);color:var(--card);font-size:14px;font-weight:700}
-.card:not(.unl) .ws2.rset .rtg,.card:not(.unl) .ws2.rset .r1{display:none}
-.card:not(.unl) .ws2.rset .rsolid{display:inline-block}
 .psolid{margin-left:auto}
-.card:not(.unl) .hs.pset .pg{display:none}
-.card:not(.unl) .hs.pset .psolid{display:inline-block}
-.rtg .ps{min-width:30px;padding:0 4px}
+.rtg .ps{min-width:38px;padding:0 4px}
 .r1{flex:none;font-weight:700;margin-left:3px;color:var(--mut)}
 .rtg:has([aria-pressed=true])+.r1{color:var(--ink)}
 .ws2 input[data-f=style]{flex:1 1 30px;width:30px;min-width:30px}
@@ -125,9 +122,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .hs input[data-f=height]{flex:0 0 auto;width:3.4ch}
 .hs input[data-f=height]:placeholder-shown{width:3.4ch}
 .pg{display:inline-flex;margin-left:auto;background:var(--fill);border-radius:8px;padding:2px}
-.ps{min-height:30px;min-width:40px;padding:0 8px;border:0;border-radius:6px;background:none;font-size:13px;font-weight:700;color:var(--mut);cursor:pointer}
+.ps{min-height:38px;min-width:44px;padding:0 8px;border:0;border-radius:6px;background:none;font-size:13px;font-weight:700;color:var(--mut);cursor:pointer}
 .ps[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .ps.lk{cursor:default}
+/* both options stay visible: the chosen one is filled; once locked the other one fades */
+.ps.lk[aria-pressed=false]{opacity:.4}
 .cn input{border:0!important}
 .f input[readonly],.hd input[readonly]{cursor:default}
 .f input[readonly]:not(:placeholder-shown){border-bottom-color:transparent}
