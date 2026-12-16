@@ -269,6 +269,9 @@ const when=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",
 const show=(f,v)=>f==="ratio"&&!v?"empty":typeof v==="boolean"?(v?"ticked":"unticked"):v===undefined||v===null||v===""?"empty":f==="container"?"C: "+digits(v):f==="height"?digits(v)+" cm":f==="order"?digits(v):String(v);
 const who=()=>window.miqRole&&window.miqRole()==="supplier"?"Supplier":"Staff";
 const digits=v=>String(v??"").replace(/\D/g,"");
+/* drafts: orders being filled in on this device; their boxes stay editable until Done. dF: fields first filled in this draft (no "Changed" history for those) */
+const drafts=new Set(),dFm=new Map(),dF=id=>{if(!dFm.has(id))dFm.set(id,new Set());return dFm.get(id)};
+const U=id=>open===id||drafts.has(id);
 let mvWarn=null,attOpen=null,lkOpen=new Set(),histOpen=new Set(),unlock=null,editing=null,full=new Set(),moving=null,items=[],tab="mf",db=null,local=false,fresh=null,open=null;
 try{const t=localStorage.getItem("cot-tab");if(SNAME[t])tab=t}catch(e){}
 
@@ -290,7 +293,7 @@ function makeCard(i){
   <label>Name<em class="fc" data-for="name" hidden>changed</em><input type="text" data-f="name" placeholder="Add" enterkeyhint="done"></label>
   <label>Container<em class="fc" data-for="container" hidden>changed</em><span class="cn"><b>C:</b><input type="text" data-f="container" inputmode="numeric" pattern="[0-9]*" placeholder="No." aria-label="Container number"></span></label>
  </div>
- <div class="unb">Editing: change any box or tick<button type="button" class="lockb">Done</button></div>
+ <div class="unb"><span class="unt">Editing: change any box or tick</span><button type="button" class="lockb">Done</button></div>
  <div class="st">${CKS.map(([f,l])=>`<label class="chk"><input type="checkbox" data-f="${f}">${l}<em class="fc" data-for="${f}" hidden>changed</em></label>`).join("")}${SIMPLE.has(i.section)?"":`<label class="atb"><small>Attachments in order:</small><input type="text" data-f="attach" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="–" aria-label="Attachments in order"></label>`}</div>
  <div class="atp" hidden><b>How many attachments are in this order?</b><input type="text" class="atIn" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="0" aria-label="Number of attachments"><button type="button" class="atOk">Confirm</button><button type="button" class="atNone">None</button><button type="button" class="atCx">Cancel</button></div>
  <div class="cmsg" role="status"></div>`;
@@ -301,14 +304,14 @@ function fillCard(c,i){
   const f=el.dataset.f;
   if(f==="attach"){el.closest(".atb").classList.toggle("wait",!i.alina)}
   if(f==="container"){const w=!i.alina&&!digits(i.container);el.placeholder=w?"After Alina":"No.";el.closest(".cn").classList.toggle("wait",w)}
-  if(el.type!=="checkbox")el.readOnly=f==="order"||(f==="container"&&!i.alina&&!digits(i.container))||(f==="attach"&&!i.alina)||(!!(NUM.has(f)?digits(i[f]):i[f])&&unlock!==i.id);
+  if(el.type!=="checkbox")el.readOnly=f==="order"||(f==="container"&&!i.alina&&!digits(i.container))||(f==="attach"&&!i.alina)||(!!(NUM.has(f)?digits(i[f]):i[f])&&!U(i.id));
   if(el===document.activeElement)continue;
   if(el.type==="checkbox")el.checked=!!i[f];else el.value=NUM.has(f)?digits(i[f]):(i[f]||"");
  }
  c.dataset.c=colour(i);c.classList.toggle("frz",!!i.frozen);c.classList.toggle("chn",!!i.changes);
  c.querySelector(".more").setAttribute("aria-expanded",open===i.id);
  c.querySelector(".nm").textContent=i.name||"";
- c.classList.toggle("unl",unlock===i.id);
+ c.classList.toggle("unl",U(i.id));c.querySelector(".unt").textContent=open===i.id?"Editing: change any box or tick":"Filling in: tap Done when finished";
  c.querySelector(".atp").hidden=attOpen!==i.id;
  {const rk=c.querySelector(".rck"),R=i.recheck,need=R&&(!digits(i.height)||!digits(i.style)||(i.section==="mf"&&!i.ratio));rk.hidden=!need;
   if(need){const was=[R.height?R.height+" cm":"",R.style?"weight "+R.style:""].filter(Boolean).join(", ");rk.textContent=`Moved from ${SNAME[R.from]||"another tab"}. Please update height${i.section==="mf"?", ratio":""} and weight stack${was?` (was ${was})`:""}.`}}
@@ -316,7 +319,7 @@ function fillCard(c,i){
  const chf=new Set((i.history||[]).map(x=>x.f));
  {const s=c.querySelector(".hs");if(s){s.classList.toggle("pset",!!i.size);s.querySelector(".psolid").textContent=i.size||""}}
  {const w=c.querySelector(".ws2");if(w&&w.querySelector(".rsolid")){w.classList.toggle("rset",!!i.ratio);w.querySelector(".rsolid").textContent=i.ratio||""}}
- for(const b of c.querySelectorAll(".ps")){const pf=b.dataset.pf||"size";b.setAttribute("aria-pressed",i[pf]===b.dataset.v);b.classList.toggle("lk",!!i[pf]&&unlock!==i.id)}
+ for(const b of c.querySelectorAll(".ps")){const pf=b.dataset.pf||"size";b.setAttribute("aria-pressed",i[pf]===b.dataset.v);b.classList.toggle("lk",!!i[pf]&&!U(i.id))}
  for(const t of c.querySelectorAll(".fc"))t.hidden=!chf.has(t.dataset.for);
  {/* same-name suggestions and linked orders */
   const nm=norm(i.name),same=nm?items.filter(x=>x.id!==i.id&&norm(x.name)===nm):[];
@@ -342,7 +345,7 @@ function fillCard(c,i){
  const ed=c.querySelector(".ed");ed.hidden=!(editing&&editing.id===i.id);
  for(const k of c.querySelectorAll(".chk input")){
   k.disabled=!!i.frozen;
-  k.parentNode.classList.toggle("lk",!!i[k.dataset.f]&&unlock!==i.id);
+  k.parentNode.classList.toggle("lk",!!i[k.dataset.f]&&!U(i.id));
   k.parentNode.classList.toggle("rdy",k.dataset.f==="inContainer"&&!i.inContainer&&!!digits(i.container));
  k.parentNode.classList.toggle("nc",(k.dataset.f==="inContainer"&&!i.inContainer&&!digits(i.container))||(k.dataset.f==="alina"&&!i.alina&&missing(i).length>0));
  }
@@ -352,7 +355,6 @@ function fillCard(c,i){
 }
 
 function render(){
- unlock=open;
  $("tabs").innerHTML=SECTIONS.map(([k,l])=>`<button type="button" role="tab" data-k="${k}" aria-selected="${tab===k}">${esc(l)}<small>${items.filter(i=>i.section===k).length}</small></button>`).join("");
  {const T=$("tabs"),s=T.querySelector("[aria-selected=true]");if(s){if(s.offsetLeft<T.scrollLeft)T.scrollLeft=s.offsetLeft-3;else if(s.offsetLeft+s.offsetWidth>T.scrollLeft+T.clientWidth)T.scrollLeft=s.offsetLeft+s.offsetWidth-T.clientWidth+3}}
  const q=$("q").value.trim().toLowerCase().replace(/^c:\s*/,"");
@@ -418,7 +420,7 @@ $("addF").addEventListener("submit",async e=>{
  if(blocks(order)){say("");showDup();$("newOrder").focus();return}
  say(dupsOf(order).length?`${order} was already on the list. Added as a spare.`:`Added to ${SNAME[tab]}.`);
  const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),section:tab,order,height:"",size:"",style:"",ratio:"",notes:"",name:"",container:"",ordered:false,alina:false,inContainer:false,frozen:false,freezeNote:"",changes:false,changeNote:"",created:Date.now(),updated:Date.now()};
- fresh=it.id;$("newOrder").value="";$("newOrder").focus();showDup();goLabels();
+ fresh=it.id;drafts.add(it.id);$("newOrder").value="";$("newOrder").focus();showDup();goLabels();
  try{await put(it)}catch(er){say(nope,1)}
 });
 
@@ -444,9 +446,9 @@ box.addEventListener("change",async e=>{
  const was=NUM.has(f)?digits(it[f]):(it[f]||"");
  if(f==="order"){el.value=digits(it.order);return}
  if(f==="container"&&!it.alina&&!was){el.value="";cmsg(el,"The container number can be added once Alina has confirmed.");return}
- if(el.type!=="checkbox"&&was&&unlock!==it.id){el.value=was;return}
+ if(el.type!=="checkbox"&&was&&!U(it.id)){el.value=was;return}
  if(el.type==="checkbox"){
-  if(!v&&was&&unlock!==it.id){el.checked=true;cmsg(el,"Ticks are locked. Tap ••• to untick.");return}
+  if(!v&&was&&!U(it.id)){el.checked=true;cmsg(el,"Ticks are locked. Tap ••• to untick.");return}
   if(v&&f==="alina"){const m=missing(it);if(m.length){el.checked=false;cmsg(el,`Before Alina can confirm, fill in: ${m.join(", ")}.`);return}
    if(!SIMPLE.has(it.section)){el.checked=false;attOpen=it.id;render();const c=el.closest(".card"),a=c.querySelector(".atIn");a.value=digits(it.attach);a.focus();return}}
   if(v&&f==="inContainer"&&!digits(it.container)){el.checked=false;cmsg(el,"Add the container number (C:) first.");return}
@@ -455,7 +457,9 @@ box.addEventListener("change",async e=>{
  if(f==="ratio"&&v&&!/^\d+:\d+$/.test(v)){el.value=was;cmsg(el,"Ratio needs a number, a colon, then a number, like 2:1. Or leave it blank.");return}
  if((NUM.has(f)?digits(it[f]):(it[f]||""))===v)return;
  const n={[f]:v},now=Date.now(),log=[];
- if(was&&(el.type!=="checkbox"||!v)){n.edited=true;n.editedAt=now;log.push({f,from:it[f],to:v,at:now,by:who()})}
+ const draftF=drafts.has(it.id)&&dF(it.id).has(f);
+ if(!was&&el.type!=="checkbox"){drafts.add(it.id);dF(it.id).add(f)}else if(!was&&drafts.has(it.id))dF(it.id).add(f);
+ if(was&&!draftF&&(el.type!=="checkbox"||!v)){n.edited=true;n.editedAt=now;log.push({f,from:it[f],to:v,at:now,by:who()})}
  if(f==="container"&&!v&&it.inContainer){n.inContainer=false;log.push({f:"inContainer",from:true,to:false,at:now,by:who()})}
  if(log.length){n.edited=true;n.editedAt=now;n.history=[...(it.history||[]),...log].slice(-60)}if(el.type!=="checkbox"&&it.frozen){n.frozen=false;n.freezeNote=""}
  try{await patch(it.id,n)}
@@ -508,10 +512,11 @@ box.addEventListener("click",async e=>{
  else if(e.target.closest(".more")){if(document.activeElement&&document.activeElement.closest(".card"))document.activeElement.blur();open=open===it.id?null:it.id;moving=null;mvWarn=null;render()}
  else if(e.target.closest(".ps")){
   const b=e.target.closest(".ps"),pf=b.dataset.pf||"size",was=it[pf]||"";let v=b.dataset.v;
-  if(was&&unlock!==it.id){if(v!==was)cmsg(b,`Locked. Tap ••• to change ${pf==="ratio"?"the ratio":"PR/SM"}.`);return}
+  if(was&&!U(it.id)){if(v!==was)cmsg(b,`Locked. Tap ••• to change ${pf==="ratio"?"the ratio":"PR/SM"}.`);return}
   if(v===was)v="";
   const n={[pf]:v},now=Date.now();
-  if(was){n.edited=true;n.editedAt=now;n.history=[...(it.history||[]),{f:pf,from:was,to:v,at:now,by:who()}].slice(-60)}
+  if(!was){drafts.add(it.id);dF(it.id).add(pf)}
+  if(was&&!(drafts.has(it.id)&&dF(it.id).has(pf))){n.edited=true;n.editedAt=now;n.history=[...(it.history||[]),{f:pf,from:was,to:v,at:now,by:who()}].slice(-60)}
   if(it.frozen&&was){n.frozen=false;n.freezeNote=""}
   try{await patch(it.id,n)}catch(er){say(nope,1)}
  }
@@ -522,7 +527,7 @@ box.addEventListener("click",async e=>{
   try{await patch(it.id,{alina:true,attach:v})}catch(er){say(nope,1);render()}
  }
  else if(e.target.closest(".atCx")){attOpen=null;render()}
- else if(e.target.closest(".lockb")){if(document.activeElement&&c.contains(document.activeElement))document.activeElement.blur();open=null;moving=null;render()}
+ else if(e.target.closest(".lockb")){if(document.activeElement&&c.contains(document.activeElement))document.activeElement.blur();open=null;moving=null;drafts.delete(it.id);dFm.delete(it.id);render()}
  else if(e.target.closest(".mvb")){moving=moving===it.id?null:it.id;render()}
  else if(e.target.closest("[data-to]")){
   const k=e.target.closest("[data-to]").dataset.to,swap=RANGE.has(it.section)&&RANGE.has(k);
@@ -554,7 +559,8 @@ box.addEventListener("click",async e=>{
  }
  else if(e.target.closest(".rm")){
   const b=e.target.closest(".rm");
-  if(b.dataset.sure){open=null;try{await del(it.id)}catch(er){say(nope,1)}}
+  if(b.dataset.sure){open=null;b.blur();drafts.delete(it.id);const keep=items;items=items.filter(x=>x.id!==it.id);c.remove();render();say(`Deleted ${digits(it.order)}.`);
+   try{await del(it.id)}catch(er){items=keep;render();say(nope,1)}}
   else{b.dataset.sure="1";b.insertAdjacentText("beforeend","Sure?")}
  }
 });
