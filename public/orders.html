@@ -56,7 +56,7 @@ h1{font-size:clamp(32px,7vw,40px);line-height:1.05;margin:0;font-weight:700;lett
  </form>
  <p class="hint" id="hint"></p>
  <div class="dup" id="dup" hidden></div>
- <div class="legend"><span><i style="background:var(--card)"></i>Added</span><span><i style="background:light-dark(#ffdede,#4a2023);border-color:#ff8a8a"></i>Ordered</span><span><i style="background:#ff9500"></i>Marked by Alina</span><span><i style="background:var(--green)"></i>In container</span><span><i style="background:var(--mut)"></i>Frozen</span><span><i style="background:var(--red)"></i>Changes needed</span></div>
+ <div class="legend"><span><i style="background:var(--card)"></i>Added</span><span><i style="background:light-dark(#ffdede,#4a2023);border-color:#ff8a8a"></i>Ordered</span><span><i style="background:#ff9500"></i>Marked by supplier</span><span><i style="background:var(--green)"></i>In container</span><span><i style="background:var(--mut)"></i>Frozen</span><span><i style="background:var(--red)"></i>Changes needed</span></div>
  <form class="sbar" id="sF" autocomplete="off"><input class="search" id="q" type="search" placeholder="Search order no., name, container" aria-label="Search" enterkeyhint="search"><button type="submit" id="sGo">Search</button></form>
  <div class="dup" id="sres" hidden></div>
 </header>
@@ -253,12 +253,12 @@ footer button{min-height:44px;padding:0 16px;border:0;background:none;color:var(
 if(window.top!==window){document.documentElement.classList.add("embed");try{const th=window.parent.document.documentElement.dataset.theme;if(th)document.documentElement.dataset.theme=th}catch(e){}}
 const SECTIONS=[["mf","Multi functional"],["sp","Spartan Pro"],["spares","Spares"],["att","Attachments"]];
 const SIMPLE=new Set(["spares","att"]);
-/* everything except the container number must be filled before Alina can confirm (ratio needed on Multi functional only) */
+/* everything except the container number must be filled before the supplier can confirm (ratio needed on Multi functional only) */
 const missing=i=>{const l=lay(i),need=l==="simple"?[["notes","Notes"],["name","Name"]]:[["height","Height"],["size","PR/SM"],["style","Weight stack"],...(l==="full"?[["ratio","Ratio"]]:[]),["name","Name"]];return need.filter(([f])=>!String(i[f]||"").trim()).map(([,n])=>n)};
 const RANGE=new Set(["mf","sp"]);
 const lay=i=>SIMPLE.has(i.section)?"simple":i.section==="sp"?"sp":"full";
 const SNAME=Object.fromEntries(SECTIONS);
-const CKS=[["ordered","Ordered"],["alina","Alina"],["inContainer","In container"]];
+const CKS=[["ordered","Ordered"],["alina","Supplier"],["inContainer","In container"]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const pin=i=>i.changes||i.frozen?1:0;
@@ -267,7 +267,7 @@ const colour=i=>i.changes?"red":!i.ordered?"white":!i.alina?"pink":!i.inContaine
 const norm=s=>String(s||"").trim().toLowerCase().replace(/\s+/g," ");
 const NUM=new Set(["container","height","order","style","attach"]);
 const ratioClean=v=>{v=String(v??"").replace(/[.,\/\s-]/g,":").replace(/[^0-9:]/g,"");const k=v.indexOf(":");return k<0?v:v.slice(0,k+1)+v.slice(k+1).replace(/:/g,"")};
-const LBL={order:"Order no.",height:"Height",style:"Weight stack",ratio:"Ratio",size:"PR/SM",attach:"Attachments",notes:"Notes",name:"Name",container:"Container",ordered:"Ordered",alina:"Alina",inContainer:"In container"};
+const LBL={order:"Order no.",height:"Height",style:"Weight stack",ratio:"Ratio",size:"PR/SM",attach:"Attachments",notes:"Notes",name:"Name",container:"Container",ordered:"Ordered",alina:"Supplier",inContainer:"In container"};
 const when=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
 const show=(f,v)=>f==="ratio"&&!v?"empty":typeof v==="boolean"?(v?"ticked":"unticked"):v===undefined||v===null||v===""?"empty":f==="container"?"C: "+digits(v):f==="height"?digits(v)+" cm":f==="order"?digits(v):String(v);
 const who=()=>window.miqRole&&window.miqRole()==="supplier"?"Supplier":"Staff";
@@ -306,7 +306,7 @@ function fillCard(c,i){
  for(const el of c.querySelectorAll("input[data-f]")){
   const f=el.dataset.f;
   if(f==="attach"){el.closest(".atb").classList.toggle("wait",!i.alina)}
-  if(f==="container"){const w=!i.alina&&!digits(i.container);el.placeholder=w?"After Alina":"No.";el.closest(".cn").classList.toggle("wait",w)}
+  if(f==="container"){const w=!i.alina&&!digits(i.container);el.placeholder=w?"After supplier":"No.";el.closest(".cn").classList.toggle("wait",w)}
   if(el.type!=="checkbox")el.readOnly=f==="order"||(f==="container"&&!i.alina&&!digits(i.container))||(f==="attach"&&!i.alina)||(!!(NUM.has(f)?digits(i[f]):i[f])&&!U(i.id));
   if(el===document.activeElement)continue;
   if(el.type==="checkbox")el.checked=!!i[f];else el.value=NUM.has(f)?digits(i[f]):(i[f]||"");
@@ -470,11 +470,11 @@ box.addEventListener("change",async e=>{
  if(NUM.has(f))v=digits(v);if(f==="height"||f==="style")v=v.slice(0,3);
  const was=NUM.has(f)?digits(it[f]):(it[f]||"");
  if(f==="order"){el.value=digits(it.order);return}
- if(f==="container"&&!it.alina&&!was){el.value="";cmsg(el,"The container number can be added once Alina has confirmed.");return}
+ if(f==="container"&&!it.alina&&!was){el.value="";cmsg(el,"The container number can be added once the supplier has confirmed.");return}
  if(el.type!=="checkbox"&&was&&!U(it.id)){el.value=was;return}
  if(el.type==="checkbox"){
   if(!v&&was&&!U(it.id)){el.checked=true;cmsg(el,"Ticks are locked. Tap ••• to untick.");return}
-  if(v&&f==="alina"){const m=missing(it);if(m.length){el.checked=false;cmsg(el,`Before Alina can confirm, fill in: ${m.join(", ")}.`);return}
+  if(v&&f==="alina"){const m=missing(it);if(m.length){el.checked=false;cmsg(el,`Before the supplier can confirm, fill in: ${m.join(", ")}.`);return}
    if(!SIMPLE.has(it.section)){el.checked=false;attOpen=it.id;render();const c=el.closest(".card"),a=c.querySelector(".atIn");a.value=digits(it.attach);a.focus();return}}
   if(v&&f==="inContainer"&&!digits(it.container)){el.checked=false;cmsg(el,"Add the container number (C:) first.");return}
  }
@@ -499,7 +499,7 @@ box.addEventListener("click",e=>{const b=e.target.closest(".qb");if(!b)return;co
  inp.value=b.dataset.h;inp.dispatchEvent(new Event("change",{bubbles:true}));inp.blur();row.hidden=true});
 box.addEventListener("focusin",e=>{
  if(e.target.dataset&&e.target.dataset.f==="container"){const it=items.find(x=>x.id===e.target.closest(".card").dataset.id);
-  if(it&&!it.alina&&!digits(it.container)){cmsg(e.target,"The container number can be added once Alina has confirmed.");e.target.blur()}}
+  if(it&&!it.alina&&!digits(it.container)){cmsg(e.target,"The container number can be added once the supplier has confirmed.");e.target.blur()}}
 });
 box.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&e.target.matches(".atIn")){e.preventDefault();e.target.closest(".card").querySelector(".atOk").click();return}
@@ -618,7 +618,7 @@ for(const [b,inp] of [["addGo","newOrder"],["sGo","q"]])$(b).addEventListener("c
 $("addGo").addEventListener("pointerdown",e=>{if(!$("newOrder").value)e.preventDefault()});
 
 $("copyCsv").addEventListener("click",async()=>{
- const h=["Section","Order no.","Height (cm)","PR/SM","Weight stack","Ratio","Notes","Name","Container","Ordered","Alina","Attachments","In container","Frozen","Changes needed"];
+ const h=["Section","Order no.","Height (cm)","PR/SM","Weight stack","Ratio","Notes","Name","Container","Ordered","Supplier","Attachments","In container","Frozen","Changes needed"];
  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
  const csv=[h.map(q).join(","),...items.map(i=>[SNAME[i.section],i.order,digits(i.height)?digits(i.height)+" cm":"",i.size||"",digits(i.style),i.ratio||"",i.notes||"",i.name,digits(i.container)?"C: "+digits(i.container):"",i.ordered?"Yes":"No",i.alina?"Yes":"No",digits(i.attach),i.inContainer?"Yes":"No",i.frozen?(i.freezeNote||"Yes"):"No",i.changes?(i.changeNote||"Yes"):"No"].map(q).join(","))].join("\n");
  try{await navigator.clipboard.writeText(csv);$("copyMsg").textContent="Copied. Paste into Excel or Sheets."}catch(e){$("copyMsg").textContent="Copy was blocked by the browser."}

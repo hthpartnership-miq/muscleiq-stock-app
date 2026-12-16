@@ -111,7 +111,7 @@ Shopify sends order webhooks straight to the Supabase Edge Function `shopify-ord
 The order tracker that used to be a Claude artifact, now a tab in the app (`public/orders.html`, shown in a frame on the **Container orders** tab; it also opens on its own at `/orders`).
 
 - Four sections: Multi functional, Spartan Pro, Spares, Attachments. Each order is one document in `app_docs` under the collection `orders` (migration `011_container_orders.sql`), so it is in the nightly backup.
-- Steps in order: Ordered → Alina → In container. Alina can only confirm once height, PR/SM, weight stack, ratio (Multi functional) and name are filled in; the container number can only go in after that.
+- Steps in order: Ordered → Supplier → In container. The supplier can only confirm once height, PR/SM, weight stack, ratio (Multi functional) and name are filled in; the container number can only go in after that. (The stored field is still called `alina`.)
 - Staff and the supplier passcode can both add and edit orders. Only staff can delete one (the server refuses a supplier delete). Each change in an order's history says "Staff" or "Supplier".
 - Spartan Pro quick heights: 196, 206, 216, 226, 236 cm.
 - Orders do not change stock yet. "Racks coming in" is still kept by hand.
