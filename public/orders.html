@@ -376,8 +376,27 @@ function render(){
 /* storage */
 const LK="cot-items";
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(items))}catch(e){}}
+/* Changes not yet confirmed by the server. A sync that started before a save can come back with the old
+   values; without this the button or card flicks back and then jumps forward again. Each entry is kept
+   until a sync shows the saved value (or 15 s after the save, if something else changed it meanwhile). */
+const pend=new Map(),pendNew=new Map(),pendDel=new Map();
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function overlay(docs){
+ const now=Date.now(),out=[];
+ for(const d of docs){
+  if(pendDel.has(d.id)){if(now-pendDel.get(d.id)<15000)continue;pendDel.delete(d.id)}
+  pendNew.delete(d.id);
+  const p=pend.get(d.id);
+  if(p){const done=!p.n&&Object.keys(p.f).every(k=>same(d[k],p.f[k]));
+   if(done||(!p.n&&now-p.at>15000))pend.delete(d.id);else{out.push({...d,...p.f});continue}}
+  out.push(d);
+ }
+ for(const id of [...pendDel.keys()])if(!docs.some(d=>d.id===id))pendDel.delete(id);
+ for(const [id,x] of pendNew){if(now-x.at>15000)pendNew.delete(id);else out.push(x.doc)}
+ return out;
+}
 async function put(it){
- if(db)await db.doc("orders/"+it.id).set(it);
+ if(db){pendNew.set(it.id,{doc:it,at:Date.now()});items.push(it);render();try{await db.doc("orders/"+it.id).set(it)}catch(er){pendNew.delete(it.id);items=items.filter(x=>x.id!==it.id);render();throw er}}
  else{const k=items.findIndex(x=>x.id===it.id);if(k<0)items.push(it);else items[k]=it;saveLocal();render()}
 }
 /* save only the fields that changed, so two quick edits never overwrite each other */
@@ -385,11 +404,14 @@ async function patch(id,fields){
  const k=items.findIndex(x=>x.id===id);if(k<0)return;
  const old=items[k],up={...fields,updated:Date.now()};
  items[k]={...old,...up};
- if(db){render();try{await db.doc("orders/"+id).update(up)}catch(er){const j=items.findIndex(x=>x.id===id);if(j>=0)items[j]={...items[j],...Object.fromEntries(Object.keys(fields).map(f=>[f,old[f]]))};render();throw er}}
+ if(db){const p=pend.get(id)||{f:{},n:0};Object.assign(p.f,up);p.n++;p.at=Date.now();pend.set(id,p);render();
+  try{await db.doc("orders/"+id).update(up)}
+  catch(er){for(const f of Object.keys(up))if(p.f[f]===up[f])delete p.f[f];const j=items.findIndex(x=>x.id===id);if(j>=0)items[j]={...items[j],...Object.fromEntries(Object.keys(fields).map(f=>[f,old[f]]))};render();throw er}
+  finally{p.n--;p.at=Date.now()}}
  else{saveLocal();render()}
 }
 async function del(id){
- if(db)await db.doc("orders/"+id).delete();
+ if(db){pendDel.set(id,Date.now());try{await db.doc("orders/"+id).delete()}catch(er){pendDel.delete(id);throw er}}
  else{items=items.filter(x=>x.id!==id);saveLocal();render()}
 }
 function goLocal(msg){local=true;db=null;try{items=JSON.parse(localStorage.getItem(LK)||"[]")}catch(e){items=[]}$("sync").textContent=msg;render()}
@@ -611,7 +633,7 @@ const t=setTimeout(()=>{if(!db)offline()},10000);
   db=d;
   db.collection("orders").onSnapshot(s=>{
    clearTimeout(t);if(local)return;
-   items=s.docs.map(x=>({...x.data(),id:x.id}));
+   items=overlay(s.docs.map(x=>({...x.data(),id:x.id})));
    $("sync").textContent="Synced";
    render();
   },()=>{clearTimeout(t);offline()});
