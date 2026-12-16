@@ -37,7 +37,7 @@ function roleOf(given) {
   if (SUPPLIER_PASSCODE && SUPPLIER_PASSCODE !== PASSCODE && same(given, SUPPLIER_PASSCODE)) return "supplier";
   return null;
 }
-function forbidden(res) { return res.status(403).json({ code: "not_granted", message: "This passcode can only change Spare parts and Container orders." }); }
+function forbidden(res) { return res.status(403).json({ code: "not_granted", message: "This passcode can only change Spare parts and China Orders." }); }
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 function parse(s) { try { const v = JSON.parse(s); return isObj(v) ? v : null; } catch (_) { return null; } }

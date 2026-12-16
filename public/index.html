@@ -170,7 +170,7 @@ select{background:var(--surface);border:1px solid var(--line);border-radius:var(
 .dsum b{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border-radius:99px;background:#131a25;color:#ffffff;font-size:16px}
 .dsum .today{background:#f0891c;color:#1c1000} .dsum .tmrw{background:#f2c200;color:#231a00}
 .dsum .zero{opacity:.55}
-/* Supplier passcode: Spare parts and Container orders only. The server sends nothing else; this just tidies the layout. */
+/* Supplier passcode: Spare parts and China Orders only. The server sends nothing else; this just tidies the layout. */
 :root[data-role="supplier"] .tabs button:not([data-tab="parts"]):not([data-tab="orders"]),
 :root[data-role="supplier"] header .total,
 :root[data-role="supplier"] #status,
@@ -275,7 +275,7 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
     <button role="tab" id="tab-out" data-tab="out" aria-selected="false">Reserved</button>
     <button role="tab" id="tab-items" data-tab="items" aria-selected="false">Shopify stock</button>
     <button role="tab" id="tab-inc" data-tab="inc" aria-selected="false">Racks coming in</button>
-    <button role="tab" id="tab-orders" data-tab="orders" aria-selected="false">Container orders</button>
+    <button role="tab" id="tab-orders" data-tab="orders" aria-selected="false">China Orders</button>
     <button role="tab" id="tab-parts" data-tab="parts" aria-selected="false">Spare parts</button>
     <button role="tab" id="tab-labels" data-tab="labels" aria-selected="false">QR labels</button>
     <button role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
@@ -362,7 +362,7 @@ table.items .q.owed{color:var(--res-fg);font-size:17px}
   </section>
 
   <section id="view-orders" hidden>
-    <iframe id="orders-frame" title="Container orders" style="display:block;width:100%;min-height:70vh;border:0;background:transparent" loading="lazy"></iframe>
+    <iframe id="orders-frame" title="China Orders" style="display:block;width:100%;min-height:70vh;border:0;background:transparent" loading="lazy"></iframe>
   </section>
 
   <section id="view-parts" hidden>
