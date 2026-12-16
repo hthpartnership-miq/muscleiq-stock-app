@@ -19,7 +19,15 @@
     }
     try { localStorage.setItem(ROLE_KEY, r); } catch (_) {}
   }
-  try { const r0 = localStorage.getItem(ROLE_KEY); if (r0 === "supplier" || r0 === "staff") document.documentElement.dataset.role = r0; } catch (_) {}
+  // Until the server says which passcode this is, the page stays hidden (CSS in each page's <head>),
+  // so a supplier never sees the staff layout, even for a moment.
+  function clearRole() {
+    delete document.documentElement.dataset.role;
+    try { localStorage.removeItem(ROLE_KEY); } catch (_) {}
+  }
+  // The role remembered from last time is not trusted on start-up: the passcode may have changed, or someone else
+  // may have used this phone. The page shows "Loading…" until the first answer from the server.
+  try { localStorage.removeItem(ROLE_KEY); } catch (_) {}
   window.miqRole = () => document.documentElement.dataset.role || "staff";
   const listeners = new Set();
   const err = (code, message) => ({ code, message: message || code });
@@ -31,7 +39,7 @@
     let o = document.getElementById("miq-gate");
     if (o) return o;
     o = document.createElement("div"); o.id = "miq-gate";
-    o.style.cssText = "position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px";
+    o.style.cssText = "visibility:visible;position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px";
     document.body.appendChild(o);
     return o;
   }
@@ -48,6 +56,7 @@
         e.preventDefault();
         const v = o.querySelector("#miq-pass").value.trim();
         if (!v) return;
+        if (v !== pass) clearRole();
         pass = v; store.set(v); o.remove(); asking = null; resolve();
       });
     });
@@ -72,7 +81,7 @@
           body: body ? JSON.stringify(body) : undefined
         });
       } catch (_) { throw err("unavailable", "No connection."); }
-      if (r.status === 401) { state = null; ver = null; await askPass(tries > 0 || !!pass); continue; }
+      if (r.status === 401) { state = null; ver = null; clearRole(); await askPass(tries > 0 || !!pass); continue; }
       let j = null; try { j = await r.json(); } catch (_) {}
       if (r.status === 503 && j && j.code === "not_configured") { setupNotice(j.message); throw err("not_configured", j.message); }
       if (r.status === 404) { setupNotice("The /api/db function was not found."); throw err("not_configured"); }
